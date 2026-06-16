@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ARIA — Automated Risk Intelligence Analyzer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:        #050a0e;
+    --surface:   #0b1520;
+    --border:    #0f2a3d;
+    --accent:    #00d4ff;
+    --accent2:   #ff3c6e;
+    --warn:      #ffb830;
+    --ok:        #00ff87;
+    --text:      #c8d8e8;
+    --muted:     #4a6278;
+    --mono:      'Share Tech Mono', monospace;
+    --sans:      'Inter', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,212,255,0.015) 2px,
+      rgba(0,212,255,0.015) 4px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 40px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(11,21,32,0.9);
+    backdrop-filter: blur(8px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--accent);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: 0 0 12px rgba(0,212,255,0.3);
+  }
+
+  .logo-icon svg { width: 20px; height: 20px; }
+
+  .logo-text {
+    font-family: var(--mono);
+    font-size: 22px;
+    letter-spacing: 6px;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0,212,255,0.5);
+  }
+
+  .logo-sub {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ok);
+    border: 1px solid rgba(0,255,135,0.2);
+    padding: 6px 14px;
+    border-radius: 20px;
+    background: rgba(0,255,135,0.05);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 6px var(--ok); }
+    50% { opacity: 0.4; box-shadow: none; }
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }
+
+  /* ── TAGLINE ── */
+  .tagline {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 10px 0 20px;
+  }
+
+  .tagline h1 {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 4px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .tagline h1 span {
+    color: var(--accent);
+  }
+
+  /* ── PANEL ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── FORM ── */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field.full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  input, select {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 9px 12px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+    appearance: none;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0,212,255,0.1);
+  }
+
+  select option { background: #0b1520; }
+
+  .btn-analyze {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    padding: 14px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s;
+  }
+
+  .btn-analyze:hover {
+    background: rgba(0,212,255,0.08);
+    box-shadow: 0 0 20px rgba(0,212,255,0.2);
+  }
+
+  .btn-analyze:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .btn-analyze .scanning {
+    display: none;
+  }
+
+  .btn-analyze.loading .idle { display: none; }
+  .btn-analyze.loading .scanning { display: inline; }
+
+  /* ── PRESETS ── */
+  .presets {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+  }
+
+  .preset-btn {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 5px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .preset-btn.attack { border-color: rgba(255,60,110,0.3); color: var(--accent2); }
+  .preset-btn.attack:hover { border-color: var(--accent2); background: rgba(255,60,110,0.05); }
+
+  /* ── RESULT PANEL ── */
+  .result-panel {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--muted);
+    min-height: 300px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+  }
+
+  .empty-state svg { opacity: 0.3; }
+
+  .empty-state p {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* ── RESULT CARD ── */
+  .result-card { display: none; flex-direction: column; gap: 16px; }
+  .result-card.visible { display: flex; }
+
+  .attack-badge {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-radius: 8px;
+    border: 1px solid;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .attack-badge.severity-none    { border-color: rgba(0,255,135,0.3); background: rgba(0,255,135,0.05); }
+  .attack-badge.severity-low     { border-color: rgba(0,212,255,0.3); background: rgba(0,212,255,0.05); }
+  .attack-badge.severity-medium  { border-color: rgba(255,184,48,0.3); background: rgba(255,184,48,0.05); }
+  .attack-badge.severity-high    { border-color: rgba(255,120,0,0.3); background: rgba(255,120,0,0.05); }
+  .attack-badge.severity-critical{ border-color: rgba(255,60,110,0.4); background: rgba(255,60,110,0.08); }
+
+  .attack-name {
+    font-family: var(--mono);
+    font-size: 28px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .severity-none .attack-name    { color: var(--ok); }
+  .severity-low .attack-name     { color: var(--accent); }
+  .severity-medium .attack-name  { color: var(--warn); }
+  .severity-high .attack-name    { color: #ff7800; }
+  .severity-critical .attack-name{ color: var(--accent2); }
+
+  .severity-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  .severity-none .severity-tag    { background: rgba(0,255,135,0.15); color: var(--ok); }
+  .severity-low .severity-tag     { background: rgba(0,212,255,0.15); color: var(--accent); }
+  .severity-medium .severity-tag  { background: rgba(255,184,48,0.15); color: var(--warn); }
+  .severity-high .severity-tag    { background: rgba(255,120,0,0.15); color: #ff7800; }
+  .severity-critical .severity-tag{ background: rgba(255,60,110,0.15); color: var(--accent2); }
+
+  .meta-row {
+    display: flex;
+    gap: 16px;
+  }
+
+  .meta-item {
+    flex: 1;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+  }
+
+  .meta-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .meta-value {
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--accent);
+  }
+
+  .info-block {
+    background: rgba(0,0,0,0.2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+  }
+
+  .info-block-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .info-block p {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  .remediation-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .remediation-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  .remediation-list li::before {
+    content: '→';
+    color: var(--accent);
+    font-family: var(--mono);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  /* ── CONFIDENCE BAR ── */
+  .conf-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .conf-bar-bg {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .conf-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--ok));
+    transition: width 0.6s ease;
+  }
+
+  .conf-pct {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    min-width: 44px;
+    text-align: right;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 24px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 780px) {
+    main { grid-template-columns: 1fr; }
+    .result-panel { grid-column: 1; grid-row: auto; }
+    header { padding: 14px 20px; }
+    .logo-text { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="1.5">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+        <path d="M2 17l10 5 10-5"/>
+        <path d="M2 12l10 5 10-5"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-text">ARIA</div>
+      <div class="logo-sub">Automated Risk Intelligence Analyzer</div>
+    </div>
+  </div>
+  <div class="status-pill">
+    <div class="status-dot"></div>
+    SYSTEM ONLINE
+  </div>
+</header>
+
+<main>
+  <div class="tagline">
+    <h1>DETECT <span>·</span> EXPLAIN <span>·</span> DEFEND</h1>
+  </div>
+
+  <!-- INPUT PANEL -->
+  <div class="panel" style="grid-row: 2;">
+    <div class="panel-title">Network Log Input</div>
+
+    <div class="form-grid">
+      <!-- Presets -->
+      <div class="presets">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--muted);align-self:center;">PRESETS:</span>
+        <button class="preset-btn" onclick="loadPreset('normal')">Normal</button>
+        <button class="preset-btn attack" onclick="loadPreset('neptune')">Neptune DoS</button>
+        <button class="preset-btn attack" onclick="loadPreset('portsweep')">Portsweep</button>
+        <button class="preset-btn attack" onclick="loadPreset('guess_passwd')">Brute Force</button>
+      </div>
+
+      <!-- Protocol -->
+      <div class="field">
+        <label>Protocol Type</label>
+        <select id="protocol_type">
+          <option value="tcp">TCP</option>
+          <option value="udp">UDP</option>
+          <option value="icmp">ICMP</option>
+        </select>
+      </div>
+
+      <!-- Service -->
+      <div class="field">
+        <label>Service</label>
+        <select id="service">
+          <option value="http">http</option>
+          <option value="ftp">ftp</option>
+          <option value="smtp">smtp</option>
+          <option value="ssh">ssh</option>
+          <option value="dns">dns</option>
+          <option value="telnet">telnet</option>
+          <option value="private">private</option>
+          <option value="ecr_i">ecr_i</option>
+          <option value="finger">finger</option>
+          <option value="domain_u">domain_u</option>
+        </select>
+      </div>
+
+      <!-- Flag -->
+      <div class="field">
+        <label>Flag</label>
+        <select id="flag">
+          <option value="SF">SF</option>
+          <option value="S0">S0</option>
+          <option value="REJ">REJ</option>
+          <option value="RSTO">RSTO</option>
+          <option value="RSTR">RSTR</option>
+          <option value="SH">SH</option>
+        </select>
+      </div>
+
+      <!-- Duration -->
+      <div class="field">
+        <label>Duration (s)</label>
+        <input type="number" id="duration" value="0" min="0"/>
+      </div>
+
+      <!-- src_bytes -->
+      <div class="field">
+        <label>Src Bytes</label>
+        <input type="number" id="src_bytes" value="0" min="0"/>
+      </div>
+
+      <!-- dst_bytes -->
+      <div class="field">
+        <label>Dst Bytes</label>
+        <input type="number" id="dst_bytes" value="0" min="0"/>
+      </div>
+
+      <!-- count -->
+      <div class="field">
+        <label>Count</label>
+        <input type="number" id="count" value="1" min="0"/>
+      </div>
+
+      <!-- srv_count -->
+      <div class="field">
+        <label>Srv Count</label>
+        <input type="number" id="srv_count" value="1" min="0"/>
+      </div>
+
+      <!-- serror_rate -->
+      <div class="field">
+        <label>Serror Rate</label>
+        <input type="number" id="serror_rate" value="0" step="0.01" min="0" max="1"/>
+      </div>
+
+      <!-- rerror_rate -->
+      <div class="field">
+        <label>Rerror Rate</label>
+        <input type="number" id="rerror_rate" value="0" step="0.01" min="0" max="1"/>
+      </div>
+
+      <!-- same_srv_rate -->
+      <div class="field">
+        <label>Same Srv Rate</label>
+        <input type="number" id="same_srv_rate" value="1" step="0.01" min="0" max="1"/>
+      </div>
+
+      <!-- dst_host_count -->
+      <div class="field">
+        <label>Dst Host Count</label>
+        <input type="number" id="dst_host_count" value="1" min="0" max="255"/>
+      </div>
+
+      <!-- dst_host_srv_count -->
+      <div class="field">
+        <label>Dst Host Srv Count</label>
+        <input type="number" id="dst_host_srv_count" value="1" min="0" max="255"/>
+      </div>
+
+      <!-- dst_host_serror_rate -->
+      <div class="field">
+        <label>Dst Host Serror Rate</label>
+        <input type="number" id="dst_host_serror_rate" value="0" step="0.01" min="0" max="1"/>
+      </div>
+
+      <!-- logged_in -->
+      <div class="field">
+        <label>Logged In</label>
+        <select id="logged_in">
+          <option value="0">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </div>
+
+      <!-- num_failed_logins -->
+      <div class="field">
+        <label>Failed Logins</label>
+        <input type="number" id="num_failed_logins" value="0" min="0"/>
+      </div>
+
+      <!-- root_shell -->
+      <div class="field">
+        <label>Root Shell</label>
+        <select id="root_shell">
+          <option value="0">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </div>
+
+      <!-- su_attempted -->
+      <div class="field">
+        <label>SU Attempted</label>
+        <select id="su_attempted">
+          <option value="0">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </div>
+
+      <button class="btn-analyze" id="analyzeBtn" onclick="analyze()">
+        <span class="idle">⚡ Analyze Traffic</span>
+        <span class="scanning">◈ Scanning...</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- RESULT PANEL -->
+  <div class="result-panel">
+    <div class="panel" style="flex:1;">
+      <div class="panel-title">Analysis Result</div>
+
+      <div class="empty-state" id="emptyState">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M12 8v4M12 16h.01"/>
+        </svg>
+        <p>Awaiting network log</p>
+      </div>
+
+      <div class="result-card" id="resultCard">
+
+        <!-- Attack badge -->
+        <div class="attack-badge" id="attackBadge">
+          <div>
+            <div style="font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--muted);margin-bottom:6px;">DETECTED THREAT</div>
+            <div class="attack-name" id="attackName">—</div>
+          </div>
+          <div class="severity-tag" id="severityTag">—</div>
+        </div>
+
+        <!-- Meta row -->
+        <div class="meta-row">
+          <div class="meta-item">
+            <div class="meta-label">Model Used</div>
+            <div class="meta-value" id="modelUsed" style="font-size:13px;">—</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">Confidence</div>
+            <div class="conf-bar-wrap">
+              <div class="conf-bar-bg">
+                <div class="conf-bar-fill" id="confBar" style="width:0%"></div>
+              </div>
+              <div class="conf-pct" id="confPct">0%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Explanation -->
+        <div class="info-block">
+          <div class="info-block-title">What happened</div>
+          <p id="explanation">—</p>
+        </div>
+
+        <!-- Impact -->
+        <div class="info-block">
+          <div class="info-block-title">Potential Impact</div>
+          <p id="impact">—</p>
+        </div>
+
+        <!-- Remediation -->
+        <div class="info-block">
+          <div class="info-block-title">Remediation Steps</div>
+          <ul class="remediation-list" id="remediationList"></ul>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>ARIA v1.0 &nbsp;·&nbsp; ML + LLM Powered &nbsp;·&nbsp; NSL-KDD Dataset</footer>
+
+<script>
+const API = 'http://127.0.0.1:8000';
+
+const PRESETS = {
+  normal: {
+    protocol_type:'tcp', service:'http', flag:'SF',
+    duration:0, src_bytes:181, dst_bytes:5450,
+    count:8, srv_count:8, serror_rate:0, rerror_rate:0,
+    same_srv_rate:1, dst_host_count:9, dst_host_srv_count:9,
+    dst_host_serror_rate:0, logged_in:1,
+    num_failed_logins:0, root_shell:0, su_attempted:0
+  },
+  neptune: {
+    protocol_type:'tcp', service:'http', flag:'S0',
+    duration:0, src_bytes:0, dst_bytes:0,
+    count:511, srv_count:511, serror_rate:1, rerror_rate:0,
+    same_srv_rate:1, dst_host_count:255, dst_host_srv_count:255,
+    dst_host_serror_rate:1, logged_in:0,
+    num_failed_logins:0, root_shell:0, su_attempted:0
+  },
+  portsweep: {
+    protocol_type:'tcp', service:'private', flag:'REJ',
+    duration:0, src_bytes:0, dst_bytes:0,
+    count:1, srv_count:18, serror_rate:0, rerror_rate:1,
+    same_srv_rate:0.06, dst_host_count:255, dst_host_srv_count:4,
+    dst_host_serror_rate:0, logged_in:0,
+    num_failed_logins:0, root_shell:0, su_attempted:0
+  },
+  guess_passwd: {
+    protocol_type:'tcp', service:'ftp', flag:'SF',
+    duration:1, src_bytes:229, dst_bytes:146,
+    count:5, srv_count:5, serror_rate:0, rerror_rate:0,
+    same_srv_rate:1, dst_host_count:18, dst_host_srv_count:18,
+    dst_host_serror_rate:0, logged_in:0,
+    num_failed_logins:5, root_shell:0, su_attempted:0
+  }
+};
+
+function loadPreset(name) {
+  const p = PRESETS[name];
+  Object.keys(p).forEach(k => {
+    const el = document.getElementById(k);
+    if (el) el.value = p[k];
+  });
+}
+
+function buildPayload() {
+  const g = id => parseFloat(document.getElementById(id)?.value || 0);
+  const s = id => document.getElementById(id)?.value || '';
+
+  return {
+    duration: g('duration'), protocol_type: s('protocol_type'),
+    service: s('service'), flag: s('flag'),
+    src_bytes: g('src_bytes'), dst_bytes: g('dst_bytes'),
+    land:0, wrong_fragment:0, urgent:0, hot:0,
+    num_failed_logins: g('num_failed_logins'),
+    logged_in: g('logged_in'), num_compromised:0,
+    root_shell: g('root_shell'), su_attempted: g('su_attempted'),
+    num_root:0, num_file_creations:0, num_shells:0,
+    num_access_files:0, num_outbound_cmds:0,
+    is_host_login:0, is_guest_login:0,
+    count: g('count'), srv_count: g('srv_count'),
+    serror_rate: g('serror_rate'), srv_serror_rate: g('serror_rate'),
+    rerror_rate: g('rerror_rate'), srv_rerror_rate: g('rerror_rate'),
+    same_srv_rate: g('same_srv_rate'), diff_srv_rate: 0,
+    srv_diff_host_rate:0,
+    dst_host_count: g('dst_host_count'),
+    dst_host_srv_count: g('dst_host_srv_count'),
+    dst_host_same_srv_rate: g('same_srv_rate'),
+    dst_host_diff_srv_rate:0, dst_host_same_src_port_rate:0,
+    dst_host_srv_diff_host_rate:0,
+    dst_host_serror_rate: g('dst_host_serror_rate'),
+    dst_host_srv_serror_rate: g('dst_host_serror_rate'),
+    dst_host_rerror_rate: g('rerror_rate'),
+    dst_host_srv_rerror_rate: g('rerror_rate')
+  };
+}
+
+const SEVERITY_CLASS = {
+  'None':'severity-none', 'Low':'severity-low',
+  'Medium':'severity-medium', 'High':'severity-high', 'Critical':'severity-critical'
+};
+
+async function analyze() {
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.classList.add('loading');
+
+  try {
+    const res = await fetch(`${API}/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload())
+    });
+
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    renderResult(d);
+  } catch(e) {
+    alert('Error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+  }
+}
+
+function renderResult(d) {
+  document.getElementById('emptyState').style.display = 'none';
+  const card = document.getElementById('resultCard');
+  card.classList.add('visible');
+
+  const sev = d.severity || 'High';
+  const sevClass = SEVERITY_CLASS[sev] || 'severity-high';
+
+  const badge = document.getElementById('attackBadge');
+  badge.className = 'attack-badge ' + sevClass;
+
+  document.getElementById('attackName').textContent = d.attack_type.toUpperCase();
+  document.getElementById('severityTag').textContent = sev;
+  document.getElementById('modelUsed').textContent = d.model_used;
+
+  const pct = d.confidence;
+  document.getElementById('confBar').style.width = pct + '%';
+  document.getElementById('confPct').textContent = pct + '%';
+
+  document.getElementById('explanation').textContent = d.explanation;
+  document.getElementById('impact').textContent = d.impact;
+
+  const ul = document.getElementById('remediationList');
+  ul.innerHTML = '';
+  (d.remediation || []).forEach(step => {
+    const li = document.createElement('li');
+    li.textContent = step;
+    ul.appendChild(li);
+  });
+}
+</script>
+</body>
+</html>
